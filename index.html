@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>書籍・雑誌ギャラリー | 話題の新刊や人気ランキングをリアルタイムでお届け</title>
+    <meta name="description" content="「書籍・雑誌ギャラリー」は、楽天ブックスとGoogle BooksのAPIを活用し、経済、ビジネス、雑誌などの人気ランキングや検索結果をリアルタイムで表示するサイトです。試し読みやレビュー評価を参考に、新しい一冊との出会いをお楽しみください。">
+    <meta name="keywords" content="書籍, 雑誌, 本, ギャラリー, おすすめ, ランキング, 検索, 試し読み, アフィリエイト, 楽天ブックス, Google Books">
+    
+    <!-- OGP (Open Graph Protocol) -->
+    <meta property="og:title" content="書籍・雑誌ギャラリー | 話題の新刊や人気ランキングをリアルタイムでお届け">
+    <meta property="og:description" content="楽天ブックスとGoogle BooksのAPIを活用し、経済、ビジネス、雑誌などの人気ランキングや検索結果をリアルタイムで表示するサイトです。">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://[YOUR_SITE_URL]">
+    <meta property="og:image" content="https://[YOUR_SITE_URL]/og-image.jpg">
+    <meta property="og:site_name" content="書籍・雑誌ギャラリー">
+    
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="書籍・雑誌ギャラリー | 話題の新刊や人気ランキングをリアルタイムでお届け">
+    <meta name="twitter:description" content="楽天ブックスとGoogle BooksのAPIを活用し、経済、ビジネス、雑誌などの人気ランキングや検索結果をリアルタイムで表示するサイトです。">
+    <meta name="twitter:image" content="https://[YOUR_SITE_URL]/og-image.jpg">
+
+    <!-- Canonical URL -->
+    <link rel="canonical" href="https://[YOUR_SITE_URL]">
+
+    <!-- Tailwind CSSの読み込み -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fontsの読み込み -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* カスタムスタイル */
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            scroll-behavior: smooth;
+        }
+        /* 横スクロールギャラリーのスタイル */
+        .gallery {
+            display: flex;
+            overflow-x: auto;
+            flex-wrap: nowrap; /* 子要素が折り返さないように強制 */
+            -webkit-overflow-scrolling: touch; /* iOSでのスムーズなスクロールを有効化 */
+            scroll-snap-type: x mandatory; /* スクロールスナップを有効化 */
+            cursor: grab;
+            overscroll-behavior-x: contain;
+        }
+        .gallery.cursor-grabbing {
+            cursor: grabbing;
+        }
+        .gallery::-webkit-scrollbar {
+            height: 8px;
+        }
+        .gallery::-webkit-scrollbar-thumb {
+            background: #cbd5e1; /* gray-300 */
+            border-radius: 4px;
+        }
+        .gallery::-webkit-scrollbar-track {
+            background: #f1f5f9; /* slate-100 */
+        }
+        .book-card, .article-card {
+             scroll-snap-align: start; /* スクロールスナップの位置を要素の先頭に設定 */
+        }
+        /* ボタンのクリックアニメーション */
+        .btn-press {
+            transform: scale(0.95);
+        }
+        /* Toast Notification */
+        .toast {
+            animation: fade-in-out 3s ease-in-out forwards;
+        }
+        @keyframes fade-in-out {
+            0% { bottom: -50px; opacity: 0; }
+            10% { bottom: 20px; opacity: 1; }
+            90% { bottom: 20px; opacity: 1; }
+            100% { bottom: -50px; opacity: 0; }
+        }
+        /* カートへ飛ぶアニメーション */
+        .fly-to-cart {
+            position: fixed;
+            z-index: 1000;
+            border-radius: 50%;
+            transition: all 0.5s cubic-bezier(0.55, 0.085, 0.68, 0.53);
+        }
+        /* スクロールインジケーター */
+        .gallery-container {
+            position: relative;
+        }
+        .gallery-container::after {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 0;
+            bottom: 0;
+            width: 50px;
+            background: linear-gradient(to right, rgba(255, 255, 255, 0), #ffffff 70%);
+            pointer-events: none;
+            transition: opacity 0.3s ease-in-out;
+            border-radius: 0 0.5rem 0.5rem 0;
+        }
+        #search-section .gallery-container::after {
+             background: linear-gradient(to right, rgba(240, 249, 255, 0), #f0f9ff 70%);
+        }
+        .gallery-container.is-scrolled-to-end::after {
+            opacity: 0;
+        }
+        /* スケルトン表示 */
+        .placeholder-card {
+            animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .5; }
+        }
+        /* トップへ戻るボタン */
+        #back-to-top {
+            transition: opacity 0.3s, transform 0.3s;
+        }
+        /* 検索バーのアニメーション */
+        .animate-glow-on-load {
+            animation: glow 2.5s ease-in-out 2;
+        }
+        @keyframes glow {
+            0%, 100% {
+                box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+                border-color: #dbeafe; /* blue-200 */
+            }
+            50% {
+                box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.3), 0 4px 6px -2px rgba(59, 130, 246, 0.2);
+                border-color: #60a5fa; /* blue-400 */
+            }
+        }
+    </style>
+    <!-- JSON-LD Structured Data -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "書籍・雑誌ギャラリー",
+      "url": "https://[YOUR_SITE_URL]",
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "https://[YOUR_SITE_URL]#search-section?q={search_term_string}",
+        "query-input": "required name=search_term_string"
+      }
+    }
+    </script>
+</head>
+<body class="bg-slate-100 text-slate-800">
+
+    <noscript>
+        <div class="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4" role="alert">
+            <p class="font-bold">JavaScriptが無効です</p>
+            <p>このサイトの全機能を利用するためには、JavaScriptを有効にしてください。</p>
+        </div>
+    </noscript>
+
+    <!-- ヘッダー -->
+    <header class="bg-gray-800 text-white p-4 shadow-md sticky top-0 z-40 flex justify-between items-center">
+        <h1 class="text-xl font-bold">書籍・雑誌ギャラリー</h1>
+        <div class="flex items-center">
+            <button id="cart-btn" class="relative p-2 rounded-md hover:bg-gray-700 mr-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
+                <span id="cart-count-badge" class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">0</span>
+            </button>
+            <button id="menu-btn" class="md:hidden p-2 rounded-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-white">
+                <svg class="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7" />
+                </svg>
+            </button>
+            <nav id="nav-menu" class="hidden md:flex md:items-center md:space-x-4">
+                <a href="#recommended-section" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700">おすすめ</a>
+                <a href="#search-section" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700">検索</a>
+                <a href="#history-section" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-gray-700">閲覧履歴</a>
+            </nav>
+        </div>
+    </header>
+    
+    <!-- モバイル用ナビゲーションメニュー -->
+    <div id="mobile-menu" class="hidden md:hidden bg-gray-800 text-white">
+        <a href="#recommended-section" class="block px-4 py-3 text-base font-medium hover:bg-gray-700">おすすめ</a>
+        <a href="#search-section" class="block px-4 py-3 text-base font-medium hover:bg-gray-700">検索</a>
+        <a href="#history-section" class="block px-4 py-3 text-base font-medium hover:bg-gray-700">閲覧履歴</a>
+    </div>
+
+    <main class="container mx-auto p-4 max-w-7xl">
+        <!-- サイト紹介 -->
+        <section class="bg-white p-4 sm:p-6 rounded-lg shadow-md mb-6 text-center">
+            <h2 class="text-xl sm:text-2xl font-bold mb-2">新しい本との出会いを、もっと楽しく。</h2>
+            <p class="text-sm sm:text-base text-slate-600">このサイトは、話題の書籍や雑誌を簡単に見つけられるギャラリーです。<br>あなたの興味に合った一冊を見つけて、新しい知識や物語の世界に飛び込みましょう。</p>
+        </section>
+
+        <!-- 書籍検索セクション -->
+        <section id="search-section" class="bg-blue-50 p-6 sm:p-8 rounded-lg shadow-lg mb-6 border border-blue-100">
+            <div id="search-bar" class="mb-4">
+                <h2 class="text-xl sm:text-2xl font-bold mb-4 flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2 text-blue-500" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd" /></svg>
+                    キーワード・ISBNで検索
+                </h2>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" id="searchInput" class="flex-grow p-3 text-lg border border-slate-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none" placeholder="気になる本の名前やISBNを入力...">
+                    <button id="searchButton" class="bg-blue-500 text-white px-8 py-3 text-lg rounded-md font-semibold hover:bg-blue-600 active:btn-press transition-all duration-150">検索</button>
+                </div>
+                <div id="search-history-container" class="mt-3 flex flex-wrap gap-2 items-center text-sm">
+                    <!-- 検索履歴がここに表示されます -->
+                </div>
+            </div>
+            <div class="flex justify-end mb-2">
+                <select id="sort-options" class="border border-slate-300 rounded-md p-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                    <option value="relevance">関連度順</option>
+                    <option value="price_asc">価格が安い順</option>
+                    <option value="price_desc">価格が高い順</option>
+                </select>
+            </div>
+            <h3 id="search-results-title" class="text-lg font-bold mb-3 mt-4 hidden"></h3>
+            <div class="gallery-container">
+                <div id="results" class="gallery gap-4 pb-4 min-h-[200px]">
+                     <p class="text-slate-500 w-full text-center">キーワードを入力して検索してください。</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 広告枠 1 -->
+        <div class="my-6 flex justify-center items-center bg-gray-200 text-gray-400 h-24 rounded-lg text-sm">
+            広告スペース (AdSenseコードをここに配置)
+        </div>
+        
+        <!-- 特集記事セクション -->
+        <section id="articles-section" class="bg-white p-4 sm:p-6 rounded-lg shadow-md mb-6">
+            <h2 class="text-xl sm:text-2xl font-bold mb-4 flex items-center">
+                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2 text-indigo-500" viewBox="0 0 20 20" fill="currentColor"><path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z" /><path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clip-rule="evenodd" /></svg>
+                特集記事
+            </h2>
+            <div id="articles-list" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- 特集記事がここに挿入されます -->
+            </div>
+        </section>
+
+        <!-- 各セクション -->
+        <section id="recommended-section" class="bg-white p-4 sm:p-6 rounded-lg shadow-md mb-6 space-y-6">
+             <h2 class="text-xl sm:text-2xl font-bold flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2 text-blue-500" viewBox="0 0 20 20" fill="currentColor"><path d="M2 10a8 8 0 018-8v8h8a8 8 0 11-16 0z" /><path d="M12 2.252A8.014 8.014 0 0117.748 8H12V2.252z" /></svg>
+                人気ランキングおすすめ
+            </h2>
+            <div id="ranking-container">
+                <!-- ランキングがここに挿入されます -->
+            </div>
+        </section>
+        
+        <!-- 広告枠 2 -->
+        <div class="my-6 flex justify-center items-center bg-gray-200 text-gray-400 h-60 rounded-lg text-sm">
+            広告スペース (AdSenseコードをここに配置)
+        </div>
+
+        <section id="history-section" class="bg-white p-4 sm:p-6 rounded-lg shadow-md">
+            <h2 class="text-xl sm:text-2xl font-bold mb-4 flex items-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-2 text-purple-500" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm.707-10.293a1 1 0 00-1.414-1.414l-3 3a1 1 0 000 1.414l3 3a1 1 0 001.414-1.414L9.414 11H13a1 1 0 100-2H9.414l1.293-1.293z" clip-rule="evenodd" /></svg>
+                閲覧履歴
+            </h2>
+            <div class="gallery-container">
+                <div id="history" class="gallery gap-4 pb-4 min-h-[200px]"></div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="bg-gray-800 text-white mt-8">
+        <div class="container mx-auto px-6 py-8">
+            <!-- 広告枠 3 -->
+            <div class="mb-8 flex justify-center items-center bg-gray-700 text-gray-400 h-24 rounded-lg text-sm">
+                広告スペース (AdSenseコードをここに配置)
+            </div>
+            <div class="flex flex-col md:flex-row justify-between items-center text-sm">
+                <p class="mb-2 md:mb-0">&copy; 2025 Midsummer. All Rights Reserved.</p>
+                <div class="flex space-x-4">
+                    <button id="about-btn" class="hover:underline">このサイトについて</button>
+                    <button id="privacy-btn" class="hover:underline">プライバシーポリシー</button>
+                    <button id="contact-btn" class="hover:underline">お問い合わせ</button>
+                </div>
+            </div>
+        </div>
+    </footer>
+    
+    <!-- 書籍詳細モーダル -->
+    <div id="book-detail-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 z-50 flex justify-center items-center p-4 transition-opacity duration-300 ease-in-out opacity-0 pointer-events-none">
+        <div id="book-detail-modal-content" class="bg-white rounded-lg shadow-xl w-11/12 sm:max-w-3xl max-h-[90vh] flex flex-col transform transition-transform duration-300 scale-95">
+            <header class="p-4 border-b flex justify-between items-center flex-shrink-0">
+                <h3 id="book-detail-modal-title" class="font-bold text-lg truncate"></h3>
+                <button id="close-book-detail-modal-btn" class="p-2 rounded-full hover:bg-gray-200">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+            </header>
+            <div id="book-detail-modal-body" class="p-4 sm:p-6 overflow-y-auto flex-grow">
+                <!-- コンテンツがここに挿入されます -->
+            </div>
+        </div>
+    </div>
+    
+    <!-- 共通モーダル -->
+    <div id="common-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 z-50 flex justify-center items-center transition-opacity duration-300 ease-in-out opacity-0 pointer-events-none">
+        <div id="common-modal-content-wrapper" class="bg-white rounded-lg shadow-xl w-11/12 sm:max-w-2xl max-h-[90vh] flex flex-col transform transition-transform duration-300 scale-95">
+            <header class="p-4 border-b flex justify-between items-center flex-shrink-0">
+                <h3 id="common-modal-title" class="font-bold text-lg"></h3>
+                <button id="close-common-modal-btn" class="p-2 rounded-full hover:bg-gray-200">
+                     <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+            </header>
+            <div id="common-modal-body" class="p-6 overflow-y-auto flex-grow text-slate-700 leading-relaxed">
+                <!-- コンテンツがここに挿入されます -->
+            </div>
+        </div>
+    </div>
+
+
+    <!-- カートモーダル -->
+    <div id="cart-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 z-50 flex justify-center items-center transition-opacity duration-300 ease-in-out opacity-0 pointer-events-none">
+        <div id="cart-modal-content" class="bg-white rounded-lg shadow-xl w-11/12 sm:max-w-2xl max-h-[90vh] flex flex-col transform transition-transform duration-300 scale-95">
+            <header class="p-4 border-b flex justify-between items-center">
+                <h3 class="font-bold text-lg">ショッピングカート</h3>
+                <button id="close-cart-btn" class="p-2 rounded-full hover:bg-gray-200">
+                     <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+            </header>
+            <div id="cart-items-container" class="p-4 overflow-y-auto flex-grow">
+                <!-- カートアイテムがここに表示されます -->
+            </div>
+            <footer class="p-4 border-t bg-gray-50">
+                <div class="flex justify-between items-center mb-4">
+                    <span class="text-lg">合計</span>
+                    <span id="cart-total-price" class="text-xl font-bold">¥0</span>
+                </div>
+                <button id="checkout-btn" class="w-full bg-green-500 text-white px-6 py-3 rounded-md font-semibold hover:bg-green-600 active:btn-press transition-all duration-150">楽天のレジに進む</button>
+            </footer>
+        </div>
+    </div>
+
+    <!-- 試し読みモーダル -->
+    <div id="preview-modal" class="fixed inset-0 bg-gray-900 bg-opacity-95 z-50 flex flex-col transition-opacity duration-300 ease-in-out opacity-0 pointer-events-none">
+        <header id="preview-modal-content" class="bg-gray-800 text-white p-3 flex justify-between items-center flex-shrink-0 transform transition-transform duration-300 scale-95">
+            <h3 id="preview-title" class="font-bold text-lg truncate w-full sm:w-auto"></h3>
+            <button id="close-preview-modal-btn" class="bg-red-500 text-white px-4 py-2 rounded-md font-semibold hover:bg-red-600 active:btn-press transition-all duration-150">閉じる</button>
+        </header>
+        <div class="flex-grow bg-gray-700 p-2">
+            <iframe id="preview-iframe" class="w-full h-full border-2 border-gray-600 rounded-sm" allowfullscreen></iframe>
+        </div>
+    </div>
+    
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50"></div>
+    
+    <!-- Back to Top Button -->
+    <button id="back-to-top" class="fixed bottom-5 right-5 bg-blue-500 text-white w-12 h-12 rounded-full shadow-lg flex items-center justify-center opacity-0 transform translate-y-4 pointer-events-none hover:bg-blue-600">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" />
+        </svg>
+    </button>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // --- API Service Module ---
+    const apiService = {
+        RAKUTEN_APP_ID: '1044716357996682308',
+        RAKUTEN_AFFILIATE_ID: '38cbf7a5.cbbd067f.38cbf7a6.64bdf0db',
+        API_TIMEOUT: 8000,
+
+        _fetchWithTimeout: function(url) {
+            return new Promise((resolve, reject) => {
+                const timer = setTimeout(() => reject(new Error('Request timed out')), this.API_TIMEOUT);
+                fetch(url).then(response => {
+                    clearTimeout(timer);
+                    resolve(response);
+                }).catch(err => {
+                    clearTimeout(timer);
+                    reject(err);
+                });
+            });
+        },
+
+        _parseGoogleBooks: function(googleData) {
+            if (!googleData || !googleData.items) return [];
+            return googleData.items.map(b => {
+                let googleImgUrl = 'https://placehold.co/200x250/e0e0e0/757575?text=No+Image';
+                if (b.volumeInfo.imageLinks) {
+                    const links = b.volumeInfo.imageLinks;
+                    googleImgUrl = links.large || links.medium || links.thumbnail || links.small;
+                }
+                if (googleImgUrl.includes('zoom')) {
+                    googleImgUrl = googleImgUrl.replace(/&zoom=\d+/, '&zoom=0');
+                }
+                return {
+                    title: b.volumeInfo.title,
+                    authors: b.volumeInfo.authors || [],
+                    publisher: b.volumeInfo.publisher || '',
+                    publishedDate: b.volumeInfo.publishedDate || '',
+                    img: googleImgUrl,
+                    desc: b.volumeInfo.description || 'Google Booksより',
+                    link: b.volumeInfo.infoLink,
+                    previewLink: b.volumeInfo.previewLink || null,
+                    itemCode: null, price: 0, reviewAverage: null, reviewCount: null
+                }
+            });
+        },
+        
+        _parseRakutenBooks: function(rakutenData) {
+            if (!rakutenData || !rakutenData.Items) return [];
+            return rakutenData.Items.map(i => {
+                let rakutenImgUrl = i.Item.largeImageUrl || 'https://placehold.co/200x250/e0e0e0/757575?text=No+Image';
+                if (rakutenImgUrl.includes('?_ex=')) {
+                    rakutenImgUrl = rakutenImgUrl.split('?_ex=')[0];
+                }
+                return {
+                    title: i.Item.title,
+                    authors: i.Item.author ? i.Item.author.split(/[/／]/).map(a => a.trim()) : [],
+                    publisher: i.Item.publisherName || '',
+                    publishedDate: i.Item.salesDate ? i.Item.salesDate.replace(/年|月/g, '-').replace(/日|頃/g, '') : '',
+                    img: rakutenImgUrl,
+                    desc: i.Item.itemCaption || '楽天ブックスより',
+                    link: i.Item.affiliateUrl,
+                    previewLink: null,
+                    itemCode: i.Item.itemCode || null,
+                    price: i.Item.itemPrice || 0,
+                    reviewAverage: parseFloat(i.Item.reviewAverage),
+                    reviewCount: i.Item.reviewCount
+                }
+            });
+        },
+        
+        fetchRanking: async function(genreId, hits = 10) {
+            const url = `https://app.rakuten.co.jp/services/api/BooksBook/Search/20170404?applicationId=${this.RAKUTEN_APP_ID}&affiliateId=${this.RAKUTEN_AFFILIATE_ID}&booksGenreId=${genreId}&hits=${hits}&sort=sales`;
+            try {
+                const response = await this._fetchWithTimeout(url);
+                if (!response.ok) throw new Error(`HTTP status ${response.status}`);
+                const data = await response.json();
+                return this._parseRakutenBooks(data);
+            } catch (e) {
+                console.error(`Failed to fetch ranking for genre ${genreId}:`, e);
+                return [];
+            }
+        },
+
+        searchBooks: async function(query, options = {}) {
+            const { hits = 10, useRakuten = true, isIsbn = false } = options;
+            
+            const cleanQuery = query.replace(/[- ]/g, '');
+            const googleQuery = isIsbn ? `isbn:${cleanQuery}` : query;
+            
+            const googleUrl = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(googleQuery)}&maxResults=${hits}`;
+            
+            let rakutenUrl;
+            if (isIsbn) {
+                rakutenUrl = `https://app.rakuten.co.jp/services/api/BooksTotal/Search/20170404?applicationId=${this.RAKUTEN_APP_ID}&affiliateId=${this.RAKUTEN_AFFILIATE_ID}&isbnjan=${cleanQuery}&hits=${hits}`;
+            } else {
+                rakutenUrl = `https://app.rakuten.co.jp/services/api/BooksTotal/Search/20170404?applicationId=${this.RAKUTEN_APP_ID}&affiliateId=${this.RAKUTEN_AFFILIATE_ID}&keyword=${encodeURIComponent(query)}&hits=${hits}`;
+            }
+            
+            let googleBooks = [];
+            let rakutenBooks = [];
+
+            try {
+                const googleRes = await this._fetchWithTimeout(googleUrl);
+                if(googleRes.ok){
+                    const googleData = await googleRes.json();
+                    googleBooks = this._parseGoogleBooks(googleData);
+                }
+            } catch(e) {
+                console.error("Google Books API fetch failed:", e);
+            }
+
+            if(useRakuten) {
+                 try {
+                    const rakutenRes = await this._fetchWithTimeout(rakutenUrl);
+                    if(rakutenRes.ok){
+                        const rakutenData = await rakutenRes.json();
+                        rakutenBooks = this._parseRakutenBooks(rakutenData);
+                    }
+                } catch(e) {
+                    console.error("Rakuten Books API fetch failed:", e);
+                }
+            }
+            
+            const booksMap = new Map();
+            googleBooks.forEach(book => booksMap.set(book.title, book));
+            rakutenBooks.forEach(rBook => {
+                const existingBook = booksMap.get(rBook.title);
+                if (existingBook) {
+                    const mergedBook = {
+                        ...existingBook, ...rBook,
+                        previewLink: existingBook.previewLink,
+                        authors: rBook.authors.length > 0 ? rBook.authors : existingBook.authors,
+                        publisher: rBook.publisher || existingBook.publisher,
+                        publishedDate: rBook.publishedDate || existingBook.publishedDate,
+                    };
+                    booksMap.set(rBook.title, mergedBook);
+                } else {
+                    booksMap.set(rBook.title, rBook);
+                }
+            });
+            
+            return Array.from(booksMap.values());
+        }
+    };
+
+    // --- Static Data ---
+    const staticArticles = [
+        {
+            id: 'article-1',
+            title: '読書の秋におすすめ！心に響く小説5選',
+            summary: '秋の夜長にじっくりと読みたい、感動と興奮を呼ぶ小説を厳選してご紹介します。新しい物語の世界へ旅してみませんか？',
+            content: `
+                <h4 class="font-bold text-lg mb-4">秋の夜長に浸る、物語の魔法</h4>
+                <p class="mb-4">涼しい風が心地よい秋は、集中して読書に取り組むのに最適な季節です。日常を忘れさせ、心に深い余韻を残す5つの小説を選んでみました。</p>
+                <ol class="list-decimal list-inside space-y-3">
+                    <li><strong>「世界の終りとハードボイルド・ワンダーランド」村上春樹</strong><br>並行して進む二つの物語が織りなす不思議な世界観。思考の迷宮に迷い込む感覚は、まさに唯一無二の読書体験です。</li>
+                    <li><strong>「蜜蜂と遠雷」恩田陸</strong><br>国際ピアノコンクールを舞台に、若きピアニストたちの才能と葛藤が描かれます。音楽が聞こえてくるかのような文章の力に圧倒されます。</li>
+                    <li><strong>「舟を編む」三浦しをん</strong><br>辞書作りに情熱を燃やす人々を描いた作品。言葉の奥深さと、一つのことを成し遂げるためのひたむきな努力に胸を打たれます。</li>
+                    <li><strong>「夜は短し歩けよ乙女」森見登美彦</strong><br>京都を舞台にした奇妙で愛らしい恋愛ファンタジー。「黒髪の乙女」を追いかける「先輩」の一途な姿と、個性的なキャラクターたちが魅力的です。</li>
+                    <li><strong>「コンビニ人間」村田沙耶香</strong><br>「普通」とは何かを問いかける衝撃作。現代社会の同調圧力や常識に疑問を投げかけ、読後に深い思索を促します。</li>
+                </ol>
+            `
+        },
+        {
+            id: 'article-2',
+            title: 'ビジネスパーソン必読！2025年最新ビジネストレンド',
+            summary: 'AI、サステナビリティ、働き方改革...。激動の時代を勝ち抜くための最新ビジネストレンドを解説。あなたのキャリアをアップデートしましょう。',
+            content: `
+                <h4 class="font-bold text-lg mb-4">未来を先取りする、ビジネスの羅針盤</h4>
+                <p class="mb-4">変化の激しい現代ビジネスにおいて、トレンドを把握することは成功への第一歩です。2025年に注目すべき3つのキーワードを解説します。</p>
+                <ul class="list-disc list-inside space-y-3">
+                    <li><strong>生成AIの本格導入</strong><br>単なる業務効率化ツールから、ビジネスモデルそのものを変革する存在へ。企画、マーケティング、製品開発など、あらゆる領域でAIを活用できる人材が求められます。</li>
+                    <li><strong>パーパス経営と人的資本</strong><br>企業の社会的意義（パーパス）を明確にし、従業員のエンゲージメントを高める経営が主流になります。個々のスキルや経験を「資本」と捉え、投資していく視点が不可欠です。</li>
+                    <li><strong>グリーン・トランスフォーメーション (GX)</strong><br>環境問題への対応が、企業の競争力を左右する時代。サステナビリティを経営の中心に据え、環境と経済の両立を目指す取り組みが、新たなビジネスチャンスを生み出します。</li>
+                </ul>
+            `
+        }
+    ];
+
+    const rankingGenres = [
+        { id: '001004008', title: 'ビジネス・経済' },
+        { id: '001005', title: '小説・エッセイ' },
+        { id: '001008', title: '雑誌' }
+    ];
+
+    // DOM要素の取得
+    const menuBtn = document.getElementById('menu-btn');
+    const mobileMenu = document.getElementById('mobile-menu');
+    const searchInput = document.getElementById('searchInput');
+    const searchButton = document.getElementById('searchButton');
+    const rankingContainer = document.getElementById('ranking-container');
+    const resultsDiv = document.getElementById('results');
+    const historyDiv = document.getElementById('history');
+    const previewModal = document.getElementById('preview-modal');
+    const previewTitle = document.getElementById('preview-title');
+    const previewIframe = document.getElementById('preview-iframe');
+    const closePreviewModalBtn = document.getElementById('close-preview-modal-btn');
+    const cartBtn = document.getElementById('cart-btn');
+    const cartModal = document.getElementById('cart-modal');
+    const closeCartBtn = document.getElementById('close-cart-btn');
+    const cartItemsContainer = document.getElementById('cart-items-container');
+    const cartCountBadge = document.getElementById('cart-count-badge');
+    const cartTotalPrice = document.getElementById('cart-total-price');
+    const checkoutBtn = document.getElementById('checkout-btn');
+    const searchHistoryContainer = document.getElementById('search-history-container');
+    const sortOptions = document.getElementById('sort-options');
+    const searchResultsTitle = document.getElementById('search-results-title');
+    const aboutBtn = document.getElementById('about-btn');
+    const privacyBtn = document.getElementById('privacy-btn');
+    const contactBtn = document.getElementById('contact-btn');
+    
+    // Modals
+    const bookDetailModal = document.getElementById('book-detail-modal');
+    const bookDetailModalTitle = document.getElementById('book-detail-modal-title');
+    const bookDetailModalBody = document.getElementById('book-detail-modal-body');
+    const closeBookDetailModalBtn = document.getElementById('close-book-detail-modal-btn');
+    const commonModal = document.getElementById('common-modal');
+    const commonModalTitle = document.getElementById('common-modal-title');
+    const commonModalBody = document.getElementById('common-modal-body');
+    const closeCommonModalBtn = document.getElementById('close-common-modal-btn');
+    
+    const articlesList = document.getElementById('articles-list');
+    const backToTopBtn = document.getElementById('back-to-top');
+
+    // 定数
+    const CACHE_TTL = 5 * 60 * 1000;
+    const MAX_HISTORY_SIZE = 20;
+    const MAX_SEARCH_HISTORY_SIZE = 5;
+
+    // 状態管理
+    let history = JSON.parse(localStorage.getItem('history') || '[]');
+    let cart = JSON.parse(localStorage.getItem('cart') || '[]');
+    let searchHistory = JSON.parse(localStorage.getItem('searchHistory') || '[]');
+    let currentResults = [];
+
+    // --- イベントリスナー ---
+    menuBtn.addEventListener('click', () => mobileMenu.classList.toggle('hidden'));
+    searchButton.addEventListener('click', performSearch);
+    searchInput.addEventListener('keyup', (event) => { if (event.key === 'Enter') performSearch(); });
+    cartBtn.addEventListener('click', () => openModal(cartModal));
+    closeCartBtn.addEventListener('click', () => closeModal(cartModal));
+    checkoutBtn.addEventListener('click', handleCheckout);
+    sortOptions.addEventListener('change', sortAndRenderResults);
+    
+    aboutBtn.addEventListener('click', () => openCommonModal('about'));
+    privacyBtn.addEventListener('click', () => openCommonModal('privacy'));
+    contactBtn.addEventListener('click', () => openCommonModal('contact'));
+    closeCommonModalBtn.addEventListener('click', () => closeModal(commonModal));
+
+    document.body.addEventListener('click', (event) => {
+        const previewButton = event.target.closest('.preview-btn');
+        if (previewButton) { 
+            openPreviewModal(JSON.parse(previewButton.dataset.book).previewLink, "試し読み");
+            return;
+        }
+
+        const addToCartButton = event.target.closest('.add-to-cart-btn');
+        if (addToCartButton) { 
+            const bookData = JSON.parse(addToCartButton.dataset.book);
+            const cardImage = addToCartButton.closest('.book-card, .book-detail-view').querySelector('img');
+            addToCart(bookData, cardImage); 
+            return; 
+        }
+        
+        const removeFromCartButton = event.target.closest('.remove-from-cart-btn');
+        if (removeFromCartButton) { removeFromCart(removeFromCartButton.dataset.itemcode); return; }
+
+        const historySearchBtn = event.target.closest('.history-search-btn');
+        if(historySearchBtn) {
+            searchInput.value = historySearchBtn.dataset.query;
+            performSearch();
+        }
+
+        const directCheckoutButton = event.target.closest('.direct-checkout-btn');
+        if (directCheckoutButton) {
+            handleDirectCheckout(JSON.parse(directCheckoutButton.dataset.book));
+            return;
+        }
+        
+        const viewDetailsTrigger = event.target.closest('.view-details');
+        if (viewDetailsTrigger) {
+             openBookDetailModal(JSON.parse(viewDetailsTrigger.dataset.book));
+        }
+
+        const readArticleBtn = event.target.closest('.read-article-btn');
+        if (readArticleBtn) {
+            openCommonModal('article', readArticleBtn.dataset.articleId);
+        }
+    });
+    
+    closePreviewModalBtn.addEventListener('click', closePreviewModal);
+    closeBookDetailModalBtn.addEventListener('click', () => closeModal(bookDetailModal));
+
+    // --- キャッシュ管理 ---
+    function setCache(key, data) { sessionStorage.setItem(key, JSON.stringify({ timestamp: new Date().getTime(), data })); }
+    function getCache(key, ttl) {
+        const itemStr = sessionStorage.getItem(key);
+        if (!itemStr) return null;
+        const item = JSON.parse(itemStr);
+        if (new Date().getTime() - item.timestamp > ttl) { sessionStorage.removeItem(key); return null; }
+        return item.data;
+    }
+
+    // --- カード生成 ---
+    function createBookCard(book) {
+        const card = document.createElement('div');
+        card.className = "book-card flex-shrink-0 w-40 sm:w-48 bg-white border border-slate-200 rounded-lg shadow-sm p-3 flex flex-col text-center transition-transform duration-200 hover:scale-105 hover:shadow-lg";
+        
+        const escapedBookData = JSON.stringify(book).replace(/"/g, '&quot;');
+        const priceHTML = book.price ? `<p class="font-bold text-red-600 text-lg my-1">¥${book.price.toLocaleString()}</p>` : `<p class="text-sm text-slate-500 my-1 h-8 flex items-center justify-center">価格情報なし</p>`;
+
+        let actionButtonHTML = '';
+        if (book.itemCode) {
+            actionButtonHTML = `<button class="add-to-cart-btn w-full text-white text-xs px-2 py-2 rounded-md font-semibold transition-all duration-150 active:btn-press flex items-center justify-center" data-book="${escapedBookData}"></button>`;
+        } else {
+            actionButtonHTML = `<button class="view-details w-full bg-gray-500 text-white text-xs px-2 py-2 rounded-md font-semibold transition-all duration-150 active:btn-press flex items-center justify-center" data-book="${escapedBookData}">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" viewBox="0 0 20 20" fill="currentColor">
+                                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
+                                    </svg>
+                                    詳細を見る
+                                </button>`;
+        }
+
+        card.innerHTML = `
+            <div class="view-details cursor-pointer" data-book="${escapedBookData}">
+                <img src="${book.img}" alt="${book.title}" class="w-full h-40 sm:h-48 object-cover rounded-md mb-2 shadow">
+                <h3 class="font-bold text-sm h-12 overflow-hidden">${book.title}</h3>
+            </div>
+            <div class="mt-auto pt-2">
+                ${priceHTML}
+                <div class="grid grid-cols-1 gap-2">
+                     ${actionButtonHTML}
+                </div>
+            </div>
+        `;
+        
+        if (book.itemCode) {
+            updateCartButtonUI(card.querySelector('.add-to-cart-btn'), book);
+        }
+        return card;
+    }
+
+    function renderStarRating(rating, sizeClass = 'w-5 h-5') {
+        let stars = '';
+        const fullStars = Math.floor(rating);
+        const halfStar = rating % 1 >= 0.5;
+        const emptyStars = 5 - fullStars - (halfStar ? 1 : 0);
+        for(let i = 0; i < fullStars; i++) stars += `<svg class="${sizeClass} text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>`;
+        if (halfStar) stars += `<svg class="${sizeClass} text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292zM10 12.43l1.718 1.244-.328-1.996.984-1.424-1.994-.001L10 8.384v4.046z"/></svg>`;
+        for(let i = 0; i < emptyStars; i++) stars += `<svg class="${sizeClass} text-gray-300" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>`;
+        return `<div class="flex items-center">${stars}</div>`;
+    }
+    
+    function createArticleCard(article) {
+        const card = document.createElement('div');
+        card.className = "article-card bg-slate-50 border border-slate-200 rounded-lg shadow-sm p-4 flex flex-col transition-shadow duration-200 hover:shadow-md";
+        card.innerHTML = `
+            <h3 class="font-bold text-lg mb-2 text-indigo-700">${article.title}</h3>
+            <p class="text-slate-600 text-sm flex-grow">${article.summary}</p>
+            <div class="mt-4 text-right">
+                <button class="read-article-btn text-indigo-500 font-semibold hover:underline" data-article-id="${article.id}">続きを読む &rarr;</button>
+            </div>
+        `;
+        return card;
+    }
+
+    function createPlaceholderCard() {
+        const card = document.createElement('div');
+        card.className = "placeholder-card flex-shrink-0 w-40 sm:w-48 bg-slate-200 border border-slate-300 rounded-lg shadow-sm p-3";
+        card.innerHTML = `
+            <div class="w-full h-40 sm:h-48 bg-slate-300 rounded-md mb-2"></div>
+            <div class="h-4 bg-slate-300 rounded w-3/4 my-2"></div>
+            <div class="h-6 bg-slate-300 rounded w-1/2 my-2"></div>
+            <div class="h-8 bg-slate-300 rounded w-full mt-auto"></div>
+        `;
+        return card;
+    }
+
+
+    // --- 描画ロジック ---
+    function renderItems(element, items, emptyMessage) {
+        element.innerHTML = '';
+        if (!items || items.length === 0) {
+            element.innerHTML = `<p class="text-slate-500 w-full text-center">${emptyMessage}</p>`;
+            return;
+        }
+        items.forEach(item => { element.appendChild(createBookCard(item)); });
+    }
+    
+    function renderArticles() {
+        articlesList.innerHTML = '';
+        staticArticles.forEach(article => articlesList.appendChild(createArticleCard(article)));
+    }
+
+    function renderHistory() { renderItems(historyDiv, history, '閲覧履歴はありません。'); }
+
+    // --- 検索機能向上 ---
+    function renderSearchHistory() {
+        searchHistoryContainer.innerHTML = '<span class="text-slate-500 mr-2">検索履歴:</span>';
+        if (searchHistory.length === 0) {
+            const noHistory = document.createElement('span');
+            noHistory.className = 'text-slate-400'; noHistory.textContent = 'なし';
+            searchHistoryContainer.appendChild(noHistory);
+        } else {
+            searchHistory.forEach(query => {
+                const btn = document.createElement('button');
+                btn.className = "history-search-btn bg-slate-200 text-slate-700 px-3 py-1 rounded-full hover:bg-slate-300 transition-colors";
+                btn.textContent = query; btn.dataset.query = query;
+                searchHistoryContainer.appendChild(btn);
+            });
+        }
+    }
+    function sortAndRenderResults() {
+        renderItems(resultsDiv, sortBooks(currentResults, sortOptions.value), '検索結果が見つかりませんでした。');
+    }
+    function sortBooks(books, sortBy) {
+        const sorted = [...books];
+        switch (sortBy) {
+            case 'price_asc': sorted.sort((a, b) => (a.price || Infinity) - (b.price || Infinity)); break;
+            case 'price_desc': sorted.sort((a, b) => (b.price || 0) - (a.price || 0)); break;
+        }
+        return sorted;
+    }
+
+    // --- カート機能 ---
+    function renderCart() {
+        cartItemsContainer.innerHTML = '';
+        if (cart.length === 0) { cartItemsContainer.innerHTML = `<p class="text-slate-500 text-center">カートは空です。</p>`; } 
+        else {
+            cart.forEach(item => {
+                const itemEl = document.createElement('div');
+                itemEl.className = "flex items-center justify-between p-2 border-b";
+                itemEl.innerHTML = `
+                    <div class="flex items-center overflow-hidden">
+                        <img src="${item.img}" alt="${item.title}" class="w-12 h-16 object-cover rounded mr-4 flex-shrink-0">
+                        <div class="overflow-hidden">
+                            <p class="font-semibold text-sm truncate">${item.title}</p>
+                            <p class="text-red-600 font-bold">¥${item.price.toLocaleString()}</p>
+                        </div>
+                    </div>
+                    <button class="remove-from-cart-btn p-2 rounded-full hover:bg-gray-200 flex-shrink-0" data-itemcode="${item.itemCode}">
+                        <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    </button>`;
+                cartItemsContainer.appendChild(itemEl);
+            });
+        }
+        const totalPrice = cart.reduce((sum, item) => sum + item.price, 0);
+        cartTotalPrice.textContent = `¥${totalPrice.toLocaleString()}`;
+        cartCountBadge.textContent = cart.length;
+        checkoutBtn.disabled = cart.length === 0;
+    }
+    function addToCart(book, imgElement) {
+        if (cart.some(item => item.itemCode === book.itemCode)) { return; }
+        
+        // Fly to cart animation
+        if (imgElement) {
+            const imgRect = imgElement.getBoundingClientRect();
+            const cartRect = cartBtn.getBoundingClientRect();
+            const flyingImg = imgElement.cloneNode();
+            flyingImg.classList.add('fly-to-cart');
+            flyingImg.style.left = `${imgRect.left}px`;
+            flyingImg.style.top = `${imgRect.top}px`;
+            flyingImg.style.width = `${imgRect.width}px`;
+            flyingImg.style.height = `${imgRect.height}px`;
+            document.body.appendChild(flyingImg);
+            
+            requestAnimationFrame(() => {
+                flyingImg.style.left = `${cartRect.left + cartRect.width / 2}px`;
+                flyingImg.style.top = `${cartRect.top + cartRect.height / 2}px`;
+                flyingImg.style.width = '0px';
+                flyingImg.style.height = '0px';
+                flyingImg.style.opacity = '0.5';
+            });
+            
+            setTimeout(() => {
+                flyingImg.remove();
+                cartBtn.classList.add('animate-pulse');
+                setTimeout(() => cartBtn.classList.remove('animate-pulse'), 500);
+            }, 500);
+        }
+
+        cart.push(book);
+        localStorage.setItem('cart', JSON.stringify(cart));
+        renderCart();
+        refreshAllCardViews();
+    }
+    function removeFromCart(itemCode) {
+        cart = cart.filter(item => item.itemCode !== itemCode);
+        localStorage.setItem('cart', JSON.stringify(cart));
+        renderCart();
+        refreshAllCardViews();
+    }
+    function handleCheckout() {
+        if (cart.length === 0) return;
+        const shopCode = 'book';
+        const itemIds = cart.map(item => `${shopCode}:${item.itemCode}`);
+        const baseUrl = 'https://basket.step.rakuten.co.jp/rms/mall/bs/cartadd/set';
+        const checkoutUrl = `${baseUrl}?${itemIds.map(id => `item_id[]=${id}`).join('&')}`;
+        window.open(checkoutUrl, '_blank');
+    }
+     function handleDirectCheckout(book) {
+        if (!book || !book.itemCode) return;
+        const shopCode = 'book';
+        const itemId = `${shopCode}:${book.itemCode}`;
+        const baseUrl = 'https://basket.step.rakuten.co.jp/rms/mall/bs/cartadd/set';
+        const checkoutUrl = `${baseUrl}?item_id[]=${itemId}`;
+        window.open(checkoutUrl, '_blank');
+    }
+
+
+    // --- UI更新 ---
+    function updateCartButtonUI(button, book) {
+        if (!button || !book) return;
+        const isInCart = cart.some(item => item.itemCode === book.itemCode);
+        const cartIconSVG = `<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1 inline-block" viewBox="0 0 20 20" fill="currentColor"><path d="M3 1a1 1 0 000 2h1.22l.305 1.222a.997.997 0 00.01.042l1.358 5.43-.893.892C3.74 11.846 4.632 14 6.414 14H15a1 1 0 000-2H6.414l1-1H14a1 1 0 00.894-.553l3-6A1 1 0 0017 3H6.28l-.31-1.243A1 1 0 005 1H3zM6 16a2 2 0 11-4 0 2 2 0 014 0zm10 0a2 2 0 11-4 0 2 2 0 014 0z" /></svg>`;
+        button.innerHTML = cartIconSVG + (isInCart ? '追加済み' : 'カートへ');
+        button.disabled = isInCart || !book.itemCode;
+        button.classList.toggle('bg-gray-400', isInCart || !book.itemCode);
+        button.classList.toggle('cursor-not-allowed', isInCart || !book.itemCode);
+        button.classList.toggle('bg-blue-500', !isInCart && !!book.itemCode);
+        button.classList.toggle('hover:bg-blue-600', !isInCart && !!book.itemCode);
+    }
+
+    function refreshAllCardViews() {
+        document.querySelectorAll('.book-card').forEach(card => {
+            const button = card.querySelector('.add-to-cart-btn');
+            if(button){
+                try {
+                    const bookData = JSON.parse(button.dataset.book.replace(/&quot;/g, '"'));
+                    updateCartButtonUI(button, bookData);
+                } catch(e) {
+                     console.error("Failed to update cart button:", e);
+                }
+            }
+        });
+    }
+
+    // --- その他機能ロジック ---
+    function addToHistory(book) {
+        if(!book || !book.title) return;
+        const index = history.findIndex(item => item.title === book.title);
+        if (index > -1) history.splice(index, 1);
+        history.unshift(book);
+        if (history.length > MAX_HISTORY_SIZE) history.pop();
+        localStorage.setItem('history', JSON.stringify(history));
+    }
+    
+    // --- Modal Control ---
+    function openModal(modalElement) {
+        modalElement.classList.remove('opacity-0', 'pointer-events-none');
+        modalElement.querySelector('[id$="-content"], [id$="-content-wrapper"]').classList.remove('scale-95');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal(modalElement) {
+        modalElement.classList.add('opacity-0', 'pointer-events-none');
+        modalElement.querySelector('[id$="-content"], [id$="-content-wrapper"]').classList.add('scale-95');
+        document.body.style.overflow = '';
+    }
+
+    function openPreviewModal(url, title) {
+        previewTitle.textContent = title;
+        previewIframe.src = url;
+        openModal(previewModal);
+    }
+    
+    function closePreviewModal() {
+        closeModal(previewModal);
+        setTimeout(() => { previewIframe.src = 'about:blank'; }, 300);
+    }
+    
+    function openCommonModal(type, articleId = null) {
+        let title = '';
+        let content = '';
+        if (type === 'about') {
+            title = 'このサイトについて';
+            content = `
+                <p>「書籍・雑誌ギャラリー」へようこそ。</p><br>
+                <p>このサイトは、最新の書籍や話題の雑誌を直感的に見つけられるオンラインギャラリーです。楽天ブックスとGoogle Booksの膨大なデータベースと連携し、あなたの知的好奇心を満たす一冊との出会いをサポートします。</p><br>
+                <p>気になる本を見つけたら、「カートへ」ボタンからスムーズに購入手続きに進むことも可能です。</p><br>
+                <p>新しい知識、感動的な物語、そして専門的な洞察が、ここにあります。どうぞごゆっくり、本の世界の散策をお楽しみください。</p>
+            `;
+        } else if (type === 'privacy') {
+            title = 'プライバシーポリシー';
+            content = `
+                <h4 class="font-bold mb-2">1. 個人情報の利用目的</h4>
+                <p class="mb-4">当サイトでは、ユーザー体験の向上のため、閲覧履歴やカート情報をブラウザのローカルストレージに保存しています。これらの情報が外部に送信されることはありません。</p>
+                <h4 class="font-bold mb-2">2. アフィリエイトプログラムについて</h4>
+                <p class="mb-4">当サイトは、楽天アフィリエイトプログラムの参加者です。商品リンクを経由して購入された場合、サイト運営者に紹介料が支払われます。これにより、サイトの運営費用を賄っています。</p>
+                <h4 class="font-bold mb-2">3. 広告配信について</h4>
+                <p class="mb-4">当サイトは、第三者配信の広告サービス（Google AdSense）を利用する予定です。広告配信事業者は、ユーザーの興味に応じた広告を表示するためにCookieを使用することがあります。Cookieを無効にする設定およびGoogle AdSenseに関する詳細は<a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">こちら</a>をご覧ください。</p>
+                <h4 class="font-bold mb-2">4. 免責事項</h4>
+                <p>当サイトに掲載された内容によって生じた損害等の一切の責任を負いかねますのでご了承ください。また、当サイトからリンクやバナーなどによって他のサイトに移動された場合、移動先サイトで提供される情報、サービス等についても一切の責任を負いません。</p>
+            `;
+        } else if (type === 'contact') {
+            title = 'お問い合わせ';
+            content = `
+                <p>サイトに関するご意見、ご感想、不具合のご報告などは、以下のメールアドレスまでお気軽にご連絡ください。</p><br>
+                <p><strong>運営者:</strong> Midsummer</p>
+                <p><strong>Email:</strong> <a href="mailto:czongyun01@gmail.com" class="text-blue-600 hover:underline">czongyun01@gmail.com</a></p>
+            `;
+        } else if (type === 'article' && articleId) {
+            const article = staticArticles.find(a => a.id === articleId);
+            if (article) {
+                title = article.title;
+                content = article.content;
+            }
+        }
+        commonModalTitle.textContent = title;
+        commonModalBody.innerHTML = content;
+        openModal(commonModal);
+    }
+
+    function openBookDetailModal(book) {
+        bookDetailModalTitle.textContent = book.title;
+        
+        const escapedBookData = JSON.stringify(book).replace(/"/g, '&quot;');
+        const reviewHTML = book.reviewAverage && book.reviewCount ? `${renderStarRating(book.reviewAverage)} <span class="text-slate-500 ml-2">(${book.reviewAverage} / ${book.reviewCount}件のレビュー)</span>` : '<span>レビューなし</span>';
+        const infoList = [
+            { label: '著者', value: book.authors.join(', ') },
+            { label: '出版社', value: book.publisher },
+            { label: '出版日', value: book.publishedDate },
+        ].filter(item => item.value);
+
+        bookDetailModalBody.innerHTML = `
+            <div class="book-detail-view md:flex md:gap-6">
+                <div class="md:w-1/3 flex-shrink-0">
+                    <img src="${book.img}" alt="${book.title}" class="w-full h-auto object-cover rounded-md shadow-lg">
+                </div>
+                <div class="md:w-2/3 flex flex-col mt-4 md:mt-0">
+                    <div class="flex-shrink-0">
+                        <div class="flex items-center mb-2">${reviewHTML}</div>
+                        <ul class="text-sm text-slate-600 space-y-1 mb-4">
+                            ${infoList.map(item => `<li><strong>${item.label}:</strong> ${item.value}</li>`).join('')}
+                        </ul>
+                    </div>
+                    <div class="flex-grow overflow-y-auto mb-4">
+                        <p class="text-slate-700 leading-relaxed">${book.desc}</p>
+                    </div>
+                    <div class="mt-auto pt-4 space-y-2 flex-shrink-0">
+                        ${book.previewLink ? `<button class="preview-btn w-full bg-green-500 text-white px-4 py-2 rounded-md font-semibold hover:bg-green-600 active:btn-press transition-all" data-book="${escapedBookData}">試し読み</button>` : ''}
+                        <div class="grid grid-cols-2 gap-2">
+                            <button class="add-to-cart-btn w-full text-white px-4 py-2 rounded-md font-semibold transition-all flex items-center justify-center" data-book="${escapedBookData}"></button>
+                            <a href="${book.link}" target="_blank" rel="noopener noreferrer" class="direct-checkout-btn w-full bg-blue-500 text-white px-4 py-2 rounded-md font-semibold hover:bg-blue-600 active:btn-press text-center">楽天で購入</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        updateCartButtonUI(bookDetailModalBody.querySelector('.add-to-cart-btn'), book);
+        openModal(bookDetailModal);
+    }
+
+    async function showRecommendations() {
+        rankingContainer.innerHTML = ''; // Clear previous content
+
+        rankingGenres.forEach(genre => {
+            const section = document.createElement('div');
+            section.className = "mb-6";
+            section.innerHTML = `
+                <h3 class="text-lg font-bold mb-3">${genre.title}</h3>
+                <div class="gallery-container">
+                    <div id="ranking-${genre.id}" class="gallery gap-4 pb-4">
+                        ${Array.from({length: 5}).map(() => createPlaceholderCard().outerHTML).join('')}
+                    </div>
+                </div>
+            `;
+            rankingContainer.appendChild(section);
+            
+            const galleryElement = document.getElementById(`ranking-${genre.id}`);
+            const galleryContainer = galleryElement.parentElement;
+            enableDragScroll(galleryElement);
+            setupScrollIndicator(galleryContainer, galleryElement);
+        });
+
+        rankingGenres.forEach(async (genre) => {
+            const cacheKey = `ranking-${genre.id}`;
+            const cachedData = getCache(cacheKey, CACHE_TTL);
+            const galleryElement = document.getElementById(`ranking-${genre.id}`);
+            
+            if (cachedData) {
+                renderItems(galleryElement, cachedData, 'ランキングの取得に失敗しました。');
+                cachedData.forEach(addToHistory);
+                renderHistory();
+                return;
+            }
+
+            try {
+                const books = await apiService.fetchRanking(genre.id, 5);
+                if (books.length > 0) {
+                    renderItems(galleryElement, books, 'ランキングが見つかりませんでした。');
+                    setCache(cacheKey, books);
+                    books.forEach(addToHistory);
+                    renderHistory();
+                } else {
+                     galleryElement.innerHTML = `<p class="text-slate-500 w-full text-center">ランキングが見つかりませんでした。</p>`;
+                }
+            } catch (error) {
+                console.error(`Failed to show recommendations for ${genre.title}:`, error);
+                galleryElement.innerHTML = `<p class="text-red-500 w-full text-center">ランキングの取得に失敗しました。</p>`;
+            }
+        });
+    }
+
+    async function performSearch(showLoading = true) {
+        const query = searchInput.value.trim();
+        if (!query) { 
+            resultsDiv.innerHTML = `<p class="text-slate-500 w-full text-center">キーワードを入力して検索してください。</p>`; 
+            searchResultsTitle.classList.add('hidden');
+            return; 
+        }
+        
+        const isIsbn = /^(?:\d{10}|\d{13})$/.test(query.replace(/[- ]/g, ''));
+
+        if (!searchHistory.includes(query)) {
+            searchHistory.unshift(query);
+            if (searchHistory.length > MAX_SEARCH_HISTORY_SIZE) searchHistory.pop();
+            localStorage.setItem('searchHistory', JSON.stringify(searchHistory));
+            renderSearchHistory();
+        }
+
+        searchResultsTitle.innerHTML = `「<span class="text-blue-500">${query}</span>」の検索結果`;
+        searchResultsTitle.classList.remove('hidden');
+
+        if(showLoading) {
+            resultsDiv.innerHTML = Array.from({length: 8}).map(() => createPlaceholderCard().outerHTML).join('');
+        }
+        try {
+            const books = await apiService.searchBooks(query, { hits: 20, useRakuten: true, isIsbn });
+            currentResults = books; 
+            books.forEach(addToHistory);
+            sortAndRenderResults(); 
+            renderHistory();
+        } catch (error) {
+            console.error('Search failed:', error);
+            resultsDiv.innerHTML = `<p class="text-red-500 w-full text-center">検索に失敗しました。時間をおいて再度お試しください。</p>`;
+        }
+    }
+
+    // --- Back to Top Button ---
+    function setupBackToTop() {
+        window.addEventListener('scroll', () => {
+            if (window.scrollY > 200) {
+                backToTopBtn.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-4');
+            } else {
+                backToTopBtn.classList.add('opacity-0', 'pointer-events-none', 'translate-y-4');
+            }
+        }, { passive: true });
+
+        backToTopBtn.addEventListener('click', () => {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    }
+    
+    // --- Mobile Experience Setup ---
+    function setupMobileNav() {
+        mobileMenu.addEventListener('click', (e) => {
+            if (e.target.tagName === 'A') {
+                mobileMenu.classList.add('hidden');
+            }
+        });
+    }
+
+    function setupModalClosing() {
+        [cartModal, bookDetailModal, previewModal, commonModal].forEach(modal => {
+             modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                   closeModal(modal);
+                }
+            });
+        });
+    }
+
+    function setupGalleries() {
+        const galleries = [
+             { container: document.querySelector('#search-section .gallery-container'), element: resultsDiv },
+            { container: document.querySelector('#history-section .gallery-container'), element: historyDiv }
+        ];
+
+        galleries.forEach(({ container, element }) => {
+            if (element && container) {
+                enableDragScroll(element);
+                setupScrollIndicator(container, element);
+            }
+        });
+    }
+
+    function enableDragScroll(element) {
+        let isDown = false;
+        let startX;
+        let scrollLeft;
+        let isDragging = false;
+        let velocity = 0;
+        let rafId;
+
+        function start(e) {
+            isDown = true;
+            isDragging = false;
+            element.classList.add('cursor-grabbing');
+            startX = (e.touches ? e.touches[0].pageX : e.pageX) - element.offsetLeft;
+            scrollLeft = element.scrollLeft;
+            cancelAnimationFrame(rafId);
+        }
+
+        function end() {
+            isDown = false;
+            element.classList.remove('cursor-grabbing');
+            
+            // --- Inertia ---
+            rafId = requestAnimationFrame(inertia);
+        }
+        
+        function inertia() {
+            if(!isDown && Math.abs(velocity) > 0.5) {
+                element.scrollLeft += velocity;
+                velocity *= 0.95; // Damping factor
+                rafId = requestAnimationFrame(inertia);
+            }
+        }
+
+        function move(e) {
+            if (!isDown) return;
+            // Only prevent default if it's a touch event to allow text selection on desktop
+            if(e.touches) e.preventDefault();
+
+            const x = (e.touches ? e.touches[0].pageX : e.pageX) - element.offsetLeft;
+            const walk = x - startX;
+            
+            const prevScrollLeft = element.scrollLeft;
+            element.scrollLeft = scrollLeft - walk;
+            velocity = element.scrollLeft - prevScrollLeft;
+
+            if (Math.abs(walk) > 5) { // Lower threshold for dragging
+                isDragging = true;
+            }
+        }
+
+        // Mouse Events
+        element.addEventListener('mousedown', start);
+        element.addEventListener('mouseleave', end);
+        element.addEventListener('mouseup', end);
+        element.addEventListener('mousemove', move);
+
+        // Touch Events
+        element.addEventListener('touchstart', start, { passive: true });
+        element.addEventListener('touchend', end);
+        element.addEventListener('touchcancel', end);
+        element.addEventListener('touchmove', move, { passive: false });
+
+        // Prevent click on drag
+        element.addEventListener('click', (e) => {
+            if (isDragging) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        }, true);
+    }
+
+    function setupScrollIndicator(container, gallery) {
+        const handleScroll = () => {
+            if (!gallery || !container) return;
+            const isAtEnd = gallery.scrollWidth - gallery.scrollLeft - gallery.clientWidth < 1;
+            container.classList.toggle('is-scrolled-to-end', isAtEnd);
+        };
+        gallery.addEventListener('scroll', handleScroll, { passive: true });
+        new ResizeObserver(handleScroll).observe(gallery);
+        handleScroll();
+    }
+    
+    function init() {
+        renderHistory();
+        renderCart();
+        renderSearchHistory();
+        renderArticles();
+        showRecommendations();
+        // Setup enhancements
+        setupMobileNav();
+        setupModalClosing();
+        setupGalleries();
+        setupBackToTop();
+        
+        const searchSection = document.getElementById('search-section');
+        searchSection.classList.add('animate-glow-on-load');
+        searchSection.addEventListener('animationend', () => {
+            searchSection.classList.remove('animate-glow-on-load');
+        });
+    }
+    init();
+});
+</script>
+</body>
+</html>
